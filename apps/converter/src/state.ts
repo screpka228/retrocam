@@ -1,6 +1,14 @@
 import { DEFAULT_OVERRIDES, type Overrides, type SceneMode } from '@retrocam/shared';
+import type { SceneDescription, SceneMetrics } from '@retrocam/camera-engine';
+import type { ConditionWeight } from '@retrocam/profile-system';
 
 export type { Overrides, SceneMode };
+
+export interface AnalysisState {
+  metrics: SceneMetrics;
+  mix: ConditionWeight[];
+  description: SceneDescription;
+}
 
 export interface DeviceOption {
   id: string;
@@ -17,6 +25,10 @@ export interface VideoMeta {
   cameraMake?: string;
   cameraModel?: string;
   codec?: string;
+  /** ISO из метаданных (если есть). */
+  iso?: number;
+  /** Выдержка в секундах из метаданных (если есть). */
+  exposureTime?: number;
 }
 
 export interface AppState {
@@ -30,6 +42,7 @@ export interface AppState {
   file: File | null;
   videoLoaded: boolean;
   meta: VideoMeta | null;
+  analysis: AnalysisState | null;
   compare: boolean;
   split: number;
   bypass: boolean;
@@ -61,6 +74,7 @@ let state: AppState = {
   file: null,
   videoLoaded: false,
   meta: null,
+  analysis: null,
   compare: false,
   split: 0.5,
   bypass: false,
@@ -94,4 +108,14 @@ export function setOverrides(patch: Partial<Overrides>): void {
 
 export function resetOverrides(): void {
   setState({ overrides: defaultOverrides() });
+}
+
+/**
+ * Действующие условия съёмки для конвейера: ручной режим — одиночное условие,
+ * «Авто» — смесь, предложенная анализом исходника (или «auto», если анализ
+ * ещё не выполнен).
+ */
+export function effectiveConditions(s: AppState): ConditionWeight[] {
+  if (s.sceneMode !== 'auto') return [{ condition: s.sceneMode, weight: 1 }];
+  return s.analysis?.mix ?? [{ condition: 'auto', weight: 1 }];
 }

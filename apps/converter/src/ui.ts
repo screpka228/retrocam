@@ -203,6 +203,7 @@ export function setAnalysis(data: {
   scene?: string;
   noise?: string;
   clipping?: string;
+  whiteBalance?: string;
 } | null): void {
   const box = $('analysis');
   if (!data) {
@@ -214,6 +215,7 @@ export function setAnalysis(data: {
   $('anScene').textContent = data.scene ?? '—';
   $('anNoise').textContent = data.noise ?? '—';
   $('anClipping').textContent = data.clipping ?? '—';
+  $('anWB').textContent = data.whiteBalance ?? '—';
 }
 
 export function setPlaybackUI(state: AppState): void {

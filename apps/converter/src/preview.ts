@@ -8,16 +8,33 @@
  */
 
 import { matchSourceByMetadata } from '@retrocam/profile-system';
+import {
+  aggregateFrames,
+  analyzeFrame,
+  describeScene,
+  suggestConditionMix,
+} from '@retrocam/camera-engine';
 import { probeVideoFile, containerLabel, type VideoProbe } from '@retrocam/video-processing';
-import { getState, setState, type VideoMeta } from './state';
+import { effectiveConditions, getState, setState, type AnalysisState, type VideoMeta } from './state';
 import { loadProfiles } from './profiles';
-import { setExportEnabled, setScreenNote, setStatus, setTimeline, type UIHandlers } from './ui';
+import {
+  setAnalysis,
+  setExportEnabled,
+  setScreenNote,
+  setStatus,
+  setTimeline,
+  type UIHandlers,
+} from './ui';
 
 let videoEl: HTMLVideoElement;
 let objectUrl: string | null = null;
 let rafHandle = 0;
 
 const LOAD_TIMEOUT_MS = 20000;
+/** Кадров для анализа исходника (распределяются по всей длительности). */
+const ANALYZE_FRAMES = 8;
+/** Максимальная ширина кадра для анализа (для скорости). */
+const ANALYZE_MAX_WIDTH = 480;
 
 function currentDuration(): number {
   const d = videoEl.duration;
@@ -74,10 +91,69 @@ function waitForMetadata(): Promise<boolean> {
   });
 }
 
+function seekTo(time: number): Promise<void> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      videoEl.removeEventListener('seeked', done);
+      resolve();
+    };
+    const timer = setTimeout(done, 3000);
+    videoEl.addEventListener('seeked', done);
+    videoEl.currentTime = time;
+  });
+}
+
+/**
+ * Анализ исходника: сэмплирует кадры по всей длительности, считает метрики
+ * и предлагает смесь условий съёмки. Возвращает null, если кадры прочитать
+ * не удалось (тогда панель анализа остаётся скрытой — без имитации).
+ */
+async function analyzeSource(duration: number): Promise<AnalysisState | null> {
+  const vw = videoEl.videoWidth;
+  const vh = videoEl.videoHeight;
+  if (!vw || !vh) return null;
+
+  const scale = Math.min(1, ANALYZE_MAX_WIDTH / vw);
+  const w = Math.max(2, Math.round(vw * scale));
+  const h = Math.max(2, Math.round(vh * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+
+  const origin = videoEl.currentTime;
+  const count = duration > 0 ? ANALYZE_FRAMES : 1;
+  const stats = [];
+
+  try {
+    for (let i = 0; i < count; i++) {
+      const t = duration > 0 ? (duration * (i + 0.5)) / count : 0;
+      await seekTo(Math.min(t, Math.max(0, duration - 0.05)));
+      ctx.drawImage(videoEl, 0, 0, w, h);
+      stats.push(analyzeFrame(ctx.getImageData(0, 0, w, h).data, w, h));
+    }
+  } catch (err) {
+    console.warn('analysis failed', err);
+    return null;
+  } finally {
+    videoEl.currentTime = origin;
+  }
+
+  const metrics = aggregateFrames(stats);
+  const mix = suggestConditionMix(metrics);
+  return { metrics, mix, description: describeScene(metrics, mix) };
+}
+
 async function loadFile(file: File): Promise<void> {
   setScreenNote('Чтение метаданных…');
   setStatus(`Открытие: ${file.name}`);
-  setState({ file, videoLoaded: false, meta: null, playing: false });
+  setState({ file, videoLoaded: false, meta: null, playing: false, analysis: null });
+  setAnalysis(null);
 
   const probePromise = probeVideoFile(file).catch((err) => {
     console.warn('probe failed', err);
@@ -117,7 +193,6 @@ async function loadFile(file: File): Promise<void> {
   videoEl.hidden = false;
   videoEl.muted = getState().muted;
   setState({ videoLoaded: true, meta });
-  setScreenNote(null);
   setTimeline(0, meta.duration);
 
   // Автоопределение исходного устройства по метаданным (если пользователь
@@ -130,6 +205,23 @@ async function loadFile(file: File): Promise<void> {
     });
   }
 
+  // Анализ исходника: метрики кадров + предложенные условия съёмки (этап 7)
+  setScreenNote('Анализ исходника…');
+  const analysis = await analyzeSource(meta.duration);
+  if (analysis) {
+    setState({ analysis });
+    setAnalysis({
+      light: analysis.description.light,
+      scene: analysis.description.scene,
+      noise: analysis.description.noise,
+      clipping: analysis.description.clipping,
+      whiteBalance: analysis.description.whiteBalance,
+    });
+  } else {
+    setAnalysis(null);
+  }
+  setScreenNote(null);
+
   const container = containerLabel(probe ?? { container: 'unknown' as const, brand: null }, file.name);
   const fpsText = meta.fps ? ` · ${meta.fps} fps` : '';
   setStatus(`Готово: ${file.name} · ${container} · ${meta.width}×${meta.height}${fpsText}`);
@@ -138,7 +230,7 @@ async function loadFile(file: File): Promise<void> {
 
 export function createPreviewHandlers(): Pick<
   UIHandlers,
-  'onFileSelected' | 'onPlayToggle' | 'onStop' | 'onSeek' | 'onMuteToggle'
+  'onFileSelected' | 'onPlayToggle' | 'onStop' | 'onSeek' | 'onMuteToggle' | 'onSceneChange'
 > {
   videoEl = document.getElementById('video') as HTMLVideoElement;
   if (!videoEl) throw new Error('#video not found');
@@ -172,6 +264,16 @@ export function createPreviewHandlers(): Pick<
     },
     onMuteToggle: (muted) => {
       videoEl.muted = muted;
+    },
+    onSceneChange: (mode) => {
+      const names: Record<string, string> = { auto: 'Авто', day: 'День', night: 'Ночь', indoor: 'Помещение' };
+      const mix = effectiveConditions(getState());
+      if (mode === 'auto' && getState().analysis) {
+        const dominant = mix.reduce((a, b) => (b.weight > a.weight ? b : a));
+        setStatus(`Условия съёмки: авто → ${names[dominant.condition] ?? dominant.condition}`);
+      } else {
+        setStatus(`Условия съёмки: ${names[mode] ?? mode}`);
+      }
     },
   };
 }
