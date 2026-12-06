@@ -305,15 +305,15 @@ function initMenus(): void {
 /* ---------- Controls ---------- */
 
 function syncOverrides(o: Overrides): void {
-  const inputs: Array<[HTMLInputElement, (v: number) => string]> = [
-    [$('inExposure'), exposureLabel],
-    [$('inWb'), wbLabel],
-    [$('inSharpness'), ratioLabel],
-    [$('inDenoise'), ratioLabel],
-    [$('inGrain'), grainLabel],
+  const inputs: Array<[HTMLInputElement, keyof Overrides, (v: number) => string]> = [
+    [$('inExposure'), 'exposure', exposureLabel],
+    [$('inWb'), 'whiteBalance', wbLabel],
+    [$('inSharpness'), 'sharpness', ratioLabel],
+    [$('inDenoise'), 'denoise', ratioLabel],
+    [$('inGrain'), 'grain', grainLabel],
   ];
-  for (const [input, label] of inputs) {
-    input.value = String(o[input.id as keyof Overrides]);
+  for (const [input, key, label] of inputs) {
+    input.value = String(o[key]);
     const out = input.parentElement!.querySelector('span')!;
     out.textContent = label(Number(input.value));
   }

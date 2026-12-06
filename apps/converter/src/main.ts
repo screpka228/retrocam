@@ -2,6 +2,7 @@ import './styles.css';
 import { RETROCAM_VERSION } from '@retrocam/shared';
 import { createPreviewHandlers } from './preview';
 import { loadProfiles, syncTargetsWithRegistry } from './profiles';
+import { initRenderer, rendererError } from './render';
 import { initUI, setStatus } from './ui';
 
 // Загрузка и валидация встроенных профилей (этап 4)
@@ -10,8 +11,11 @@ syncTargetsWithRegistry();
 
 const handlers = createPreviewHandlers();
 initUI(handlers);
+initRenderer();
 
-if (profiles.errors.length > 0) {
+if (rendererError()) {
+  setStatus(rendererError()!, true);
+} else if (profiles.errors.length > 0) {
   setStatus(`Ошибка загрузки профиля: ${profiles.errors[0]}`, true);
 } else {
   setStatus(
