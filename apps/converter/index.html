@@ -3,10 +3,208 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="RetroCam — эмуляция характера камер старых смартфонов.">
   <title>RetroCam — Converter</title>
 </head>
 <body>
-  <div id="app"></div>
+  <div class="top">
+    <div class="brand">retro<span>cam</span></div>
+    <nav class="menu" id="menuBar">
+      <div class="menu-item">
+        <button type="button" class="menu-trigger">Файл</button>
+        <div class="menu-pop">
+          <button type="button" data-action="open">Открыть видео…</button>
+          <button type="button" data-action="export" disabled>Экспортировать…</button>
+          <div class="menu-sep"></div>
+          <button type="button" data-action="save-project" disabled title="Недоступно в версии 0.1">Сохранить проект</button>
+        </div>
+      </div>
+      <div class="menu-item">
+        <button type="button" class="menu-trigger">Правка</button>
+        <div class="menu-pop">
+          <button type="button" data-action="reset">Сбросить настройки</button>
+        </div>
+      </div>
+      <div class="menu-item">
+        <button type="button" class="menu-trigger">Вид</button>
+        <div class="menu-pop">
+          <button type="button" data-action="compare" data-toggle="compare">Сравнение «до / после»</button>
+          <button type="button" data-action="bypass" data-toggle="bypass">Показать оригинал</button>
+        </div>
+      </div>
+      <div class="menu-item">
+        <button type="button" class="menu-trigger">Справка</button>
+        <div class="menu-pop">
+          <button type="button" data-action="about">О проекте…</button>
+        </div>
+      </div>
+    </nav>
+    <div class="project">Новый проект</div>
+    <button type="button" class="save" id="saveProject" disabled>Сохранить проект</button>
+  </div>
+
+  <div class="app">
+    <div class="heading">
+      <div>
+        <h1>Конвертер видео</h1>
+        <p>Преобразование видео под характеристики камеры смартфона</p>
+      </div>
+    </div>
+
+    <div class="work">
+      <section class="panel">
+        <div class="bar">
+          <span>Монитор</span>
+          <span class="muted" id="monitorMode">Предпросмотр · Масштаб: По размеру</span>
+        </div>
+        <div class="viewer">
+          <div class="screen" id="screen">
+            <video id="video" playsinline preload="auto" hidden></video>
+            <canvas id="previewCanvas" hidden></canvas>
+            <div class="placeholder" id="placeholder"></div>
+            <div class="screen-top">
+              <span class="overlay" id="overlayMode">ПРЕДПРОСМОТР</span>
+              <span class="overlay" id="overlayTime">00:00:00</span>
+            </div>
+            <div class="screen-note" id="screenNote">Добавьте видео для просмотра</div>
+            <div class="wipe" id="wipe" hidden>
+              <div class="wipe-line" id="wipeLine">
+                <span class="wipe-label left">ДО</span>
+                <span class="wipe-label right">ПОСЛЕ</span>
+                <span class="wipe-handle"></span>
+              </div>
+            </div>
+            <div class="screen-bottom">
+              <span class="overlay" id="overlaySource">Исходник: iPhone 13</span>
+              <span class="overlay" id="overlayTarget">Цель: iPhone 5</span>
+            </div>
+          </div>
+          <div class="viewer-controls">
+            <span id="currentTime">00:00:00</span>
+            <div class="vc-buttons">
+              <button type="button" id="btnPlay" title="Воспроизведение" disabled>▶</button>
+              <button type="button" id="btnStop" title="Остановить" disabled>■</button>
+              <button type="button" id="btnCompare" title="Сравнение до / после" disabled>↔</button>
+              <button type="button" id="btnMute" title="Звук" disabled>ЗВУК</button>
+            </div>
+            <span id="duration">00:00:00</span>
+          </div>
+          <div class="track" id="track" title="Перемотка"><div class="track-fill" id="trackFill"></div></div>
+        </div>
+        <div class="bar">
+          <span>Информация о файле</span>
+          <span class="muted">Метаданные источника</span>
+        </div>
+        <div class="body">
+          <div class="source"><span>Камера</span><b id="infoCamera">—</b></div>
+          <div class="source"><span>Формат</span><b id="infoFormat">—</b></div>
+          <div class="source"><span>Разрешение / FPS</span><b id="infoResolution">—</b></div>
+          <div class="source"><span>Длительность / размер</span><b id="infoDuration">—</b></div>
+        </div>
+      </section>
+
+      <aside class="right">
+        <section class="panel">
+          <div class="bar">
+            <span>Профиль камеры</span>
+            <span class="muted">Целевое устройство</span>
+          </div>
+          <div class="body">
+            <div class="label">Имитировать камеру</div>
+            <div class="devices" id="devices"></div>
+            <div class="source"><span>Исходное устройство</span><b id="sourceDevice">Автоопределение</b></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="bar">
+            <span>Обработка изображения</span>
+            <span class="muted">Профиль: <b id="profileName">—</b></span>
+          </div>
+          <div class="tabs" id="sceneTabs">
+            <button type="button" class="tab active" data-mode="auto">Авто</button>
+            <button type="button" class="tab" data-mode="day">День</button>
+            <button type="button" class="tab" data-mode="night">Ночь</button>
+            <button type="button" class="tab" data-mode="indoor">Помещение</button>
+          </div>
+          <div class="body">
+            <div class="presetrow">
+              <span class="label" style="margin:0">Настройки профиля</span>
+              <button type="button" class="select" id="btnReset">Сбросить</button>
+            </div>
+            <div class="control">
+              <div class="control-head">Экспозиция <span id="outExposure">0.0 EV</span></div>
+              <input type="range" id="inExposure" min="-2" max="2" step="0.1" value="0">
+            </div>
+            <div class="control">
+              <div class="control-head">Баланс белого <span id="outWb">Авто</span></div>
+              <input type="range" id="inWb" min="0" max="100" step="1" value="50">
+            </div>
+            <div class="control">
+              <div class="control-head">Резкость <span id="outSharpness">По профилю</span></div>
+              <input type="range" id="inSharpness" min="0" max="100" step="1" value="50">
+            </div>
+            <div class="control">
+              <div class="control-head">Шумоподавление <span id="outDenoise">По профилю</span></div>
+              <input type="range" id="inDenoise" min="0" max="100" step="1" value="50">
+            </div>
+            <div class="control">
+              <div class="control-head">Шум сенсора <span id="outGrain">По профилю</span></div>
+              <input type="range" id="inGrain" min="0" max="100" step="1" value="0">
+            </div>
+            <div class="analysis" id="analysis" hidden>
+              <div class="label">Анализ исходного видео</div>
+              <div class="source"><span>Освещённость</span><b id="anLight">—</b></div>
+              <div class="source"><span>Условия (авто)</span><b id="anScene">—</b></div>
+              <div class="source"><span>Шум источника</span><b id="anNoise">—</b></div>
+              <div class="source"><span>Пересветы / тени</span><b id="anClipping">—</b></div>
+            </div>
+            <p class="hint">Значения профиля — отправная точка. Результат зависит от исходного видео и условий съёмки.</p>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <div class="bottom">
+      <section class="panel filearea">
+        <div class="fileinfo">
+          <div class="fileicon">+</div>
+          <div>
+            <strong id="fileName">Видео не выбрано</strong>
+            <small id="fileDesc">MP4, MOV, WebM · Выберите исходный файл</small>
+          </div>
+        </div>
+        <button type="button" class="btn" id="btnOpen">Открыть видео…</button>
+        <input id="fileInput" type="file" accept="video/*,.mp4,.mov,.m4v,.webm,.3gp" hidden>
+      </section>
+      <section class="panel exportarea">
+        <div class="export-text">
+          <strong>Экспорт</strong>
+          <small id="exportNote">Ожидание исходного файла</small>
+        </div>
+        <div class="export-controls" id="exportControls">
+          <button type="button" class="btn main" id="btnExport" disabled>Экспортировать</button>
+        </div>
+        <div class="export-progress" id="exportProgress" hidden>
+          <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+          <span class="progress-label" id="progressLabel">0%</span>
+          <button type="button" class="btn" id="btnCancelExport">Отмена</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="foot" id="statusBar">RetroCam v0.1 · Интерфейс готов, подключение обработки — на следующих этапах.</div>
+  </div>
+
+  <dialog id="aboutDialog">
+    <div class="dialog-head">RetroCam</div>
+    <p>RetroCam — инструмент эмуляции характера изображения камер старых смартфонов: цветопередача, экспозиция, шум, резкость, шумоподавление, обработка светов и теней.</p>
+    <p><strong>Важно:</strong> результат — реалистичная эмуляция на основе описания профиля, а не точная копия оригинальной камеры. Профили предварительные и требуют калибровки на реальных снимках.</p>
+    <p class="muted">MIT License · Исходный код: GitHub</p>
+    <button type="button" class="btn" id="btnAboutClose">Закрыть</button>
+  </dialog>
+
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
