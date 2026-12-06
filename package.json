@@ -1,0 +1,33 @@
+{
+  "name": "retrocam",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RetroCam — realistic emulation of classic smartphone camera image character. Video converter app.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "vite --config apps/converter/vite.config.ts",
+    "build": "vite build --config apps/converter/vite.config.ts",
+    "preview": "vite preview --config apps/converter/vite.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "5.1.2",
+    "@types/node": "^24.0.0"
+  },
+  "dependencies": {
+    "mp4box": "2.6.0",
+    "mp4-muxer": "5.2.2"
+  }
+}

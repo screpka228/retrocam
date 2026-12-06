@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": false,
+    "noImplicitOverride": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "types": ["vite/client", "node"],
+    "baseUrl": ".",
+    "paths": {
+      "@retrocam/shared": ["packages/shared/src/index.ts"],
+      "@retrocam/shared/*": ["packages/shared/src/*"],
+      "@retrocam/profile-system": ["packages/profile-system/src/index.ts"],
+      "@retrocam/profile-system/*": ["packages/profile-system/src/*"],
+      "@retrocam/camera-engine": ["packages/camera-engine/src/index.ts"],
+      "@retrocam/camera-engine/*": ["packages/camera-engine/src/*"],
+      "@retrocam/video-processing": ["packages/video-processing/src/index.ts"],
+      "@retrocam/video-processing/*": ["packages/video-processing/src/*"]
+    }
+  },
+  "include": [
+    "apps/converter/src/**/*.ts",
+    "packages/*/src/**/*.ts",
+    "tests/**/*.ts",
+    "vite.shared.ts",
+    "vitest.config.ts"
+  ]
+}
