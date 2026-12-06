@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "id": "apple/iphone-5",
+  "version": "0.1.0",
+  "device": {
+    "brand": "Apple",
+    "model": "iPhone 5",
+    "year": 2012,
+    "camera": "задняя камера 8 Мп, f/2.4"
+  },
+  "calibrationRequired": true,
+  "description": "Предварительная эмуляция характера изображения задней камеры Apple iPhone 5 (2012). Значения оценочные и требуют калибровки на реальных снимках.",
+  "color": {
+    "temperatureShift": 0.08,
+    "tintShift": 0.03,
+    "saturation": 0.94,
+    "vibrance": -0.05,
+    "matrix": [1.02, -0.02, 0, -0.01, 1, 0.01, 0, -0.03, 1.03]
+  },
+  "tone": {
+    "exposureBias": -0.1,
+    "gamma": 0.96,
+    "contrast": 1.08,
+    "blackLevel": 0.02,
+    "whiteLevel": 0.98,
+    "highlights": -0.25,
+    "shadows": -0.15,
+    "curve": [
+      { "x": 0, "y": 0 },
+      { "x": 0.25, "y": 0.22 },
+      { "x": 0.5, "y": 0.52 },
+      { "x": 0.75, "y": 0.8 },
+      { "x": 1, "y": 1 }
+    ]
+  },
+  "sharpen": { "amount": 0.75, "radius": 0.9, "threshold": 0.015 },
+  "denoise": { "luma": 0.35, "chroma": 0.5, "radius": 1.2 },
+  "noise": {
+    "model": "gaussian",
+    "lumaAmount": 0.045,
+    "chromaAmount": 0.035,
+    "size": 1.3,
+    "temporal": true,
+    "lowLightBoost": 2.4
+  },
+  "character": {
+    "vignetting": 0.18,
+    "halation": 0.05,
+    "notes": [
+      "Ограниченный динамический диапазон: света сжимаются без восстановления.",
+      "Заметный цветовой шум в тенях при слабом свете.",
+      "Умеренная перерезка контуров, характерная для Apple того периода.",
+      "Автобаланс белого склонен к теплому оттенку."
+    ]
+  },
+  "conditions": {
+    "auto": {},
+    "day": {
+      "tone": { "highlights": -0.3, "exposureBias": -0.05, "gamma": 0.95 },
+      "denoise": { "luma": 0.3, "chroma": 0.4 },
+      "noise": { "lumaAmount": 0.03, "chromaAmount": 0.02, "lowLightBoost": 1.6 },
+      "sharpen": { "amount": 0.8 }
+    },
+    "night": {
+      "tone": { "gamma": 1.06, "highlights": -0.15, "shadows": -0.05, "contrast": 1.02, "blackLevel": 0.015 },
+      "color": { "saturation": 0.82, "temperatureShift": 0.14 },
+      "denoise": { "luma": 0.55, "chroma": 0.75, "radius": 1.6 },
+      "noise": { "lumaAmount": 0.07, "chromaAmount": 0.06, "size": 1.5, "lowLightBoost": 2.6 },
+      "sharpen": { "amount": 0.55 },
+      "character": { "vignetting": 0.24, "halation": 0.1 }
+    },
+    "indoor": {
+      "color": { "temperatureShift": 0.16, "saturation": 0.9 },
+      "tone": { "gamma": 1.0, "shadows": -0.1, "highlights": -0.2 },
+      "denoise": { "luma": 0.45, "chroma": 0.65, "radius": 1.4 },
+      "noise": { "lumaAmount": 0.055, "chromaAmount": 0.05, "size": 1.4, "lowLightBoost": 2.2 },
+      "sharpen": { "amount": 0.65 }
+    }
+  }
+}

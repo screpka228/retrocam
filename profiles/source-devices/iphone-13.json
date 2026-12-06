@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "apple/iphone-13",
+  "version": "0.1.0",
+  "device": {
+    "brand": "Apple",
+    "model": "iPhone 13",
+    "year": 2021,
+    "camera": "задняя камера 12 Мп, f/1.6"
+  },
+  "description": "Характер обработки исходника: видео снято современной камерой iPhone с вычислительной обработкой (Smart HDR, шумоподавление, умеренная перерезка). Параметры предварительные.",
+  "metadataMatch": {
+    "cameraMake": "Apple",
+    "cameraModel": "iPhone 13"
+  },
+  "inputCharacter": {
+    "exposureBias": 0.1,
+    "contrast": 1.06,
+    "saturation": 1.1,
+    "denoiseApplied": 0.7,
+    "sharpeningApplied": 0.65,
+    "highlightRolloff": 0.55
+  }
+}

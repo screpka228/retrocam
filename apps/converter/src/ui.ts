@@ -9,6 +9,7 @@ import {
   type Overrides,
   type SceneMode,
 } from './state';
+import { loadProfiles } from './profiles';
 
 export interface UIHandlers {
   onFileSelected?: (file: File) => void;
@@ -151,7 +152,28 @@ export function renderDeviceLabels(state: AppState): void {
   $('profileName').textContent = target ? target.label.split(' ').slice(1).join(' ') || target.label : '—';
   $('overlayTarget').textContent = `Цель: ${target ? target.label : '—'}`;
   $('overlaySource').textContent = `Исходник: ${state.sourceDeviceLabel}`;
-  $('sourceDevice').textContent = state.sourceDeviceLabel;
+}
+
+export function renderSourceDevices(state: AppState): void {
+  const select = $<HTMLSelectElement>('sourceDevice');
+  const signature = loadProfiles()
+    .sources.map((s) => s.id)
+    .join(',');
+  if (select.dataset.signature !== signature) {
+    select.dataset.signature = signature;
+    select.textContent = '';
+    const auto = document.createElement('option');
+    auto.value = '';
+    auto.textContent = 'Автоопределение';
+    select.appendChild(auto);
+    for (const s of loadProfiles().sources) {
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      opt.textContent = `${s.device.brand} ${s.device.model}`;
+      select.appendChild(opt);
+    }
+  }
+  select.value = state.sourceDeviceId ?? '';
 }
 
 export function setExportEnabled(enabled: boolean, note: string): void {
@@ -321,6 +343,15 @@ function initControls(): void {
 
   $('btnReset').addEventListener('click', doReset);
 
+  $<HTMLSelectElement>('sourceDevice').addEventListener('change', (e) => {
+    const id = (e.target as HTMLSelectElement).value || null;
+    const profile = id ? loadProfiles().source(id) : undefined;
+    setState({
+      sourceDeviceId: id,
+      sourceDeviceLabel: profile ? `${profile.device.brand} ${profile.device.model}` : 'Автоопределение',
+    });
+  });
+
   const tabs = $('sceneTabs');
   tabs.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('.tab');
@@ -412,6 +443,7 @@ export function initUI(h: UIHandlers = {}): void {
   subscribe((s) => {
     renderDevices(s);
     renderDeviceLabels(s);
+    renderSourceDevices(s);
     syncOverrides(s.overrides);
     setFileInfo(s);
     setPlaybackUI(s);
@@ -422,6 +454,7 @@ export function initUI(h: UIHandlers = {}): void {
   });
 
   renderDeviceLabels(getState());
+  renderSourceDevices(getState());
   setFileInfo(getState());
   setPlaybackUI(getState());
   setScreenNote('Добавьте видео для просмотра');

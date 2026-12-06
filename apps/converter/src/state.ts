@@ -1,22 +1,11 @@
-export type SceneMode = 'auto' | 'day' | 'night' | 'indoor';
+import { DEFAULT_OVERRIDES, type Overrides, type SceneMode } from '@retrocam/shared';
+
+export type { Overrides, SceneMode };
 
 export interface DeviceOption {
   id: string;
   label: string;
   sublabel: string;
-}
-
-export interface Overrides {
-  /** Дополнительная экспозиция поверх профиля, EV. */
-  exposure: number;
-  /** Сдвиг баланса белого, 0..100, 50 = авто / профиль. */
-  whiteBalance: number;
-  /** Резкость относительно профиля, 0..100, 50 = как в профиле. */
-  sharpness: number;
-  /** Шумоподавление относительно профиля, 0..100, 50 = как в профиле. */
-  denoise: number;
-  /** Шум сенсора, 0..100, 0 = как в профиле. */
-  grain: number;
 }
 
 export interface VideoMeta {
@@ -33,6 +22,8 @@ export interface VideoMeta {
 export interface AppState {
   targets: DeviceOption[];
   targetDeviceId: string;
+  /** Профиль исходного устройства (null — автоопределение). */
+  sourceDeviceId: string | null;
   sourceDeviceLabel: string;
   sceneMode: SceneMode;
   overrides: Overrides;
@@ -49,13 +40,7 @@ export interface AppState {
   statusError: boolean;
 }
 
-const defaultOverrides = (): Overrides => ({
-  exposure: 0,
-  whiteBalance: 50,
-  sharpness: 50,
-  denoise: 50,
-  grain: 0,
-});
+const defaultOverrides = (): Overrides => ({ ...DEFAULT_OVERRIDES });
 
 /**
  * Предварительный список целевых устройств. На этапе системы профилей
@@ -69,6 +54,7 @@ export const STATIC_TARGETS: DeviceOption[] = [
 let state: AppState = {
   targets: STATIC_TARGETS,
   targetDeviceId: STATIC_TARGETS[0].id,
+  sourceDeviceId: null,
   sourceDeviceLabel: 'Автоопределение',
   sceneMode: 'auto',
   overrides: defaultOverrides(),

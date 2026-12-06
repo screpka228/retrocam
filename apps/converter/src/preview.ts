@@ -7,8 +7,10 @@
  * здесь видео показывается как есть.
  */
 
+import { matchSourceByMetadata } from '@retrocam/profile-system';
 import { probeVideoFile, containerLabel, type VideoProbe } from '@retrocam/video-processing';
 import { getState, setState, type VideoMeta } from './state';
+import { loadProfiles } from './profiles';
 import { setExportEnabled, setScreenNote, setStatus, setTimeline, type UIHandlers } from './ui';
 
 let videoEl: HTMLVideoElement;
@@ -117,6 +119,16 @@ async function loadFile(file: File): Promise<void> {
   setState({ videoLoaded: true, meta });
   setScreenNote(null);
   setTimeline(0, meta.duration);
+
+  // Автоопределение исходного устройства по метаданным (если пользователь
+  // не выбрал устройство вручную)
+  if (getState().sourceDeviceId === null) {
+    const matched = matchSourceByMetadata(loadProfiles().sources, probe?.make, probe?.model);
+    setState({
+      sourceDeviceId: matched?.id ?? null,
+      sourceDeviceLabel: matched ? `${matched.device.brand} ${matched.device.model}` : 'Автоопределение',
+    });
+  }
 
   const container = containerLabel(probe ?? { container: 'unknown' as const, brand: null }, file.name);
   const fpsText = meta.fps ? ` · ${meta.fps} fps` : '';

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "samsung/galaxy-s25-ultra",
+  "version": "0.1.0",
+  "device": {
+    "brand": "Samsung",
+    "model": "Galaxy S25 Ultra",
+    "year": 2025,
+    "camera": "основная камера 200 Мп, f/1.7"
+  },
+  "description": "Характер обработки исходника: агрессивная вычислительная обработка (шумоподавление, перерезка, расширение динамического диапазона). Параметры предварительные. Добавлен как пример: конвертация S25 Ultra → iPhone 5 требует других настроек нормализации, чем iPhone 13 → iPhone 5.",
+  "metadataMatch": {
+    "cameraMake": "Samsung",
+    "cameraModel": "Galaxy S25"
+  },
+  "inputCharacter": {
+    "exposureBias": 0.05,
+    "contrast": 1.1,
+    "saturation": 1.15,
+    "denoiseApplied": 0.8,
+    "sharpeningApplied": 0.7,
+    "highlightRolloff": 0.7
+  }
+}
