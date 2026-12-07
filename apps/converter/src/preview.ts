@@ -25,6 +25,7 @@ import {
   setTimeline,
   type UIHandlers,
 } from './ui';
+import { cancelExport, setExportSource } from './export';
 
 let videoEl: HTMLVideoElement;
 let objectUrl: string | null = null;
@@ -150,6 +151,10 @@ async function analyzeSource(duration: number): Promise<AnalysisState | null> {
 }
 
 async function loadFile(file: File): Promise<void> {
+  // Идущий экспорт отменяется: кадры нового файла он обрабатывать не должен
+  cancelExport();
+  setExportSource(null, null);
+
   setScreenNote('Чтение метаданных…');
   setStatus(`Открытие: ${file.name}`);
   setState({ file, videoLoaded: false, meta: null, playing: false, analysis: null });
@@ -176,6 +181,7 @@ async function loadFile(file: File): Promise<void> {
       true,
     );
     setStatus('Файл не поддерживается браузером', true);
+    setExportSource(null, null);
     setExportEnabled(false, 'Исходный файл не прочитан');
     return;
   }
@@ -225,7 +231,7 @@ async function loadFile(file: File): Promise<void> {
   const container = containerLabel(probe ?? { container: 'unknown' as const, brand: null }, file.name);
   const fpsText = meta.fps ? ` · ${meta.fps} fps` : '';
   setStatus(`Готово: ${file.name} · ${container} · ${meta.width}×${meta.height}${fpsText}`);
-  setExportEnabled(false, 'Экспорт подключается на этапе реализации конвейера');
+  setExportSource(file, probe);
 }
 
 export function createPreviewHandlers(): Pick<

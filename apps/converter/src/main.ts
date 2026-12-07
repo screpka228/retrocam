@@ -1,5 +1,6 @@
 import './styles.css';
 import { RETROCAM_VERSION } from '@retrocam/shared';
+import { createExportHandlers } from './export';
 import { createPreviewHandlers } from './preview';
 import { loadProfiles, syncTargetsWithRegistry } from './profiles';
 import { initRenderer, rendererError } from './render';
@@ -9,7 +10,7 @@ import { initUI, setStatus } from './ui';
 const profiles = loadProfiles();
 syncTargetsWithRegistry();
 
-const handlers = createPreviewHandlers();
+const handlers = { ...createPreviewHandlers(), ...createExportHandlers() };
 initUI(handlers);
 initRenderer();
 

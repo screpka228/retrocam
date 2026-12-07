@@ -53,6 +53,11 @@ export interface DemuxInfo {
   durationUs: number;
   /** Поворот из tkhd (по часовой стрелке, градусы: 0/90/180/270). */
   rotation: 0 | 90 | 180 | 270;
+  /**
+   * Отрицательные ctts (v1) в видеотреке: быстрый экспорт таких файлов
+   * честно отказывает — mp4-muxer пишет ctts только беззнаковой версии.
+   */
+  negativeCtts: boolean;
 }
 
 export interface DemuxSample {
@@ -64,6 +69,11 @@ export interface DemuxSample {
    * отдаются в порядке декодирования (DTS), как требует VideoDecoder.
    */
   timestampUs: number;
+  /**
+   * Время декодирования (dts − edit list) в микросекундах: строго возрастает
+   * в порядке выдачи. Экспорт вычисляет ctts (pts − dts) для контейнера.
+   */
+  dtsUs: number;
   durationUs: number;
   isKey: boolean;
 }
@@ -76,6 +86,8 @@ interface TrackRef {
   rotation: 0 | 90 | 180 | 270;
   /** Сдвиг edit list (elst media_time) в единицах timescale трека. */
   editOffset: number;
+  /** Есть ли в ctts отрицательные смещения (версия 1). */
+  negativeCtts: boolean;
 }
 
 /**
@@ -100,6 +112,27 @@ function readEditOffset(moov: ArrayBuffer, trak: BoxNode): number {
     pos += entrySize;
   }
   return 0;
+}
+
+/**
+ * Есть ли в ctts отрицательные смещения (версия 1, B-кадры вне стандартной
+ * схемы). Такие файлы mp4-muxer записать не может — экспорт честно откажет.
+ */
+function readNegativeCtts(moov: ArrayBuffer, stbl: BoxNode | null): boolean {
+  const ctts = stbl ? findChild(childBoxes(stbl), 'ctts') : null;
+  if (!ctts) return false;
+  const dv = new DataView(moov);
+  const version = dv.getUint8(ctts.contentStart);
+  if (version === 0) return false; // версия 0 беззнаковая — отрицательных нет
+  const count = dv.getUint32(ctts.contentStart + 4);
+  let pos = ctts.contentStart + 8;
+  for (let i = 0; i < count; i++) {
+    if (pos + 8 > ctts.end) break;
+    // sample_count (u32) + sample_offset (i32 в версии 1)
+    if (dv.getInt32(pos + 4) < 0) return true;
+    pos += 8;
+  }
+  return false;
 }
 
 /** Поворот из матрицы tkhd (в координатах изображения с y вниз — по часовой стрелке). */
@@ -144,6 +177,7 @@ function walkTracks(moov: ArrayBuffer): TrackRef[] {
       entries,
       rotation: readTrackRotation(moov, trak),
       editOffset: readEditOffset(moov, trak),
+      negativeCtts: readNegativeCtts(moov, stbl),
     });
   }
   return out;
@@ -292,6 +326,7 @@ export class StreamDemux {
           kind: isVideo ? 'video' : 'audio',
           data: s.data,
           timestampUs: Math.round(((s.cts - editOffset) / timescale) * 1e6),
+          dtsUs: Math.round(((s.dts - editOffset) / timescale) * 1e6),
           durationUs: Math.max(1, Math.round((s.duration / timescale) * 1e6)),
           isKey: s.is_sync,
         };
@@ -389,6 +424,7 @@ export class StreamDemux {
       audio,
       durationUs: movie.timescale > 0 ? Math.round((movie.duration / movie.timescale) * 1e6) : 0,
       rotation: videoRef?.rotation ?? 0,
+      negativeCtts: videoRef?.negativeCtts ?? false,
     };
 
     if (this.videoTrackId < 0) throw new DemuxError('Не удалось определить идентификатор видеодорожки');
