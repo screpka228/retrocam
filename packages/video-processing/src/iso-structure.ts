@@ -70,6 +70,38 @@ export async function readTopLevelBox(blob: Blob, type: string): Promise<ArrayBu
   return await readSlice(blob, loc.offset, loc.offset + loc.size);
 }
 
+export interface TopLevelBox {
+  type: string;
+  offset: number;
+  size: number;
+}
+
+/** Перечисляет все верхнеуровневые боксы (только заголовки, не содержимое). */
+export async function listTopLevelBoxes(blob: Blob): Promise<TopLevelBox[]> {
+  const out: TopLevelBox[] = [];
+  let offset = 0;
+  let guard = 0;
+  while (offset + 8 <= blob.size && guard++ < MAX_TOP_LEVEL_BOXES) {
+    const header = await readSlice(blob, offset, offset + 16);
+    if (header.byteLength < 8) break;
+    const dv = new DataView(header);
+    let size = dv.getUint32(0);
+    const type = fourccAt(dv, 4);
+    let headerSize = 8;
+    if (size === 1) {
+      if (header.byteLength < 16) break;
+      size = Number(dv.getBigUint64(8));
+      headerSize = 16;
+    } else if (size === 0) {
+      size = blob.size - offset;
+    }
+    if (size < headerSize) break;
+    out.push({ type, offset, size });
+    offset += size;
+  }
+  return out;
+}
+
 /** Считывает сигнатуру формата (первые байты файла). */
 export async function sniffContainer(blob: Blob): Promise<'iso' | 'matroska' | 'riff' | 'ogg' | 'unknown'> {
   const head = await readSlice(blob, 0, 16);
@@ -116,6 +148,46 @@ export function parseBoxes(buffer: ArrayBuffer, start: number, end: number, pref
     pos += size;
   }
   return out;
+}
+
+/**
+ * Searches for a box of a given type within an entry's buffer.
+ * Useful for finding codec configuration boxes (like avcC, esds) 
+ * that are embedded within a sample entry but not at a fixed offset.
+ */
+export function findBoxInEntry(entry: BoxNode, type: string): BoxNode | null {
+  const buffer = entry.buffer;
+  const end = entry.end;
+  const start = entry.contentStart;
+  
+  const dv = new DataView(buffer);
+
+  for (let pos = start + 4; pos <= end - 8; pos++) {
+    let match = true;
+    for (let i = 0; i < 4; i++) {
+      if (dv.getUint8(pos + i) !== type.charCodeAt(i)) {
+        match = false;
+        break;
+      }
+    }
+
+    if (match) {
+      const sizePos = pos - 4;
+      if (sizePos >= start) {
+        const size = dv.getUint32(sizePos);
+        if (size > 0 && size <= (end - sizePos)) {
+          return {
+            type,
+            start: sizePos,
+            end: sizePos + size,
+            contentStart: sizePos + 8,
+            buffer
+          };
+        }
+      }
+    }
+  }
+  return null;
 }
 
 export function childBoxes(node: BoxNode, prefix = 0): BoxNode[] {

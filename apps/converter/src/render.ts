@@ -17,6 +17,24 @@ let rafRender = 0;
 let frameSeed = 0;
 let started = false;
 
+/**
+ * Текущий план обработки: профиль камеры × условия × исходное устройство ×
+ * ручные правки. null — если профиль не выбран (экспорт в этом случае
+ * честно отказывается, а не выдаёт «пустую» обработку).
+ */
+export function currentPlan(): ReturnType<typeof resolvePipelineParams> | null {
+  const s = getState();
+  const profile = loadProfiles().camera(s.targetDeviceId);
+  if (!profile) return null;
+  const source = s.sourceDeviceId ? (loadProfiles().source(s.sourceDeviceId) ?? null) : null;
+  return resolvePipelineParams({
+    profile,
+    source,
+    conditions: effectiveConditions(s),
+    overrides: s.overrides,
+  });
+}
+
 function renderFrame(): void {
   rafRender = 0;
   if (!renderer?.ok) return;
@@ -24,16 +42,8 @@ function renderFrame(): void {
   if (!s.videoLoaded || s.bypass) return;
   if (videoEl.readyState < 2 || !videoEl.videoWidth) return;
 
-  const profile = loadProfiles().camera(s.targetDeviceId);
-  if (!profile) return;
-  const source = s.sourceDeviceId ? (loadProfiles().source(s.sourceDeviceId) ?? null) : null;
-
-  const plan = resolvePipelineParams({
-    profile,
-    source,
-    conditions: effectiveConditions(s),
-    overrides: s.overrides,
-  });
+  const plan = currentPlan();
+  if (!plan) return;
   renderer.render(videoEl, packUniforms(plan), frameSeed);
 }
 
@@ -103,18 +113,7 @@ export function initRenderer(): void {
   if (import.meta.env.DEV) {
     (window as unknown as Record<string, unknown>).__retrocam = {
       renderFrame,
-      plan: () => {
-        const s = getState();
-        const profile = loadProfiles().camera(s.targetDeviceId);
-        const source = s.sourceDeviceId ? (loadProfiles().source(s.sourceDeviceId) ?? null) : null;
-        if (!profile) return null;
-        return resolvePipelineParams({
-          profile,
-          source,
-          conditions: effectiveConditions(s),
-          overrides: s.overrides,
-        });
-      },
+      plan: () => currentPlan(),
       renderer: () => renderer,
       video: () => videoEl,
       canvas: () => canvasEl,

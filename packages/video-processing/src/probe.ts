@@ -89,6 +89,7 @@ function makeFtyp(): ArrayBuffer {
 /**
  * Собирает буфер для mp4box: реальный (или синтетический) ftyp + moov.
  * Без ftyp mp4box падает при чтении брендов.
+ * Используется пробером.
  */
 function buildIsoBuffer(ftyp: ArrayBuffer | null, moov: ArrayBuffer): ArrayBuffer {
   const head = ftyp && ftyp.byteLength >= 16 ? ftyp : makeFtyp();

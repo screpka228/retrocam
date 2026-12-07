@@ -49,15 +49,29 @@ export class PreviewRenderer {
     }
   }
 
-  /** Рисует кадр источника с заданными uniform'ами. Ничего не делает, если инициализация не удалась. */
+  /** Рисует кадр <video> с заданными uniform'ами. */
   render(video: HTMLVideoElement, u: PackedUniforms, seed: number): void {
+    if (video.readyState < 2 || !video.videoWidth) return;
+    this.renderSource(video, video.videoWidth, video.videoHeight, u, seed);
+  }
+
+  /**
+   * Рисует произвольный источник (в т.ч. декодированный VideoFrame при экспорте)
+   * с заданными uniform'ами. Ничего не делает, если инициализация не удалась.
+   */
+  renderSource(
+    source: TexImageSource & { readonly width?: number; readonly height?: number },
+    width: number,
+    height: number,
+    u: PackedUniforms,
+    seed: number,
+  ): void {
     const gl = this.gl;
     const program = this.program;
-    if (!gl || !program) return;
-    if (video.readyState < 2 || !video.videoWidth) return;
+    if (!gl || !program || !width || !height) return;
 
-    const w = video.videoWidth;
-    const h = video.videoHeight;
+    const w = width;
+    const h = height;
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
@@ -71,7 +85,7 @@ export class PreviewRenderer {
     gl.bindTexture(gl.TEXTURE_2D, this.videoTexture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     try {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source as TexImageSource);
     } catch (err) {
       // Недоступный кадр (например, после потери буфера) — честно сообщаем и не рисуем
       console.warn('texImage2D failed', err);
