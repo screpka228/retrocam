@@ -3,6 +3,8 @@ import { retrocamAliases } from '../../vite.shared';
 
 export default defineConfig({
   root: __dirname,
+  // Базовый путь: '/' локально и на своём домене, '/<repo>/' на GitHub Pages
+  base: process.env.BASE_PATH ?? '/',
   resolve: { alias: retrocamAliases },
   optimizeDeps: {
     // Workspace packages are consumed as TypeScript sources.
