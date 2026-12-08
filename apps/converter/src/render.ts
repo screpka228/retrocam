@@ -9,6 +9,7 @@ import { packUniforms, PreviewRenderer } from '@retrocam/camera-engine';
 import { resolvePipelineParams } from '@retrocam/profile-system';
 import { effectiveConditions, getState, subscribe, type AppState } from './state';
 import { loadProfiles } from './profiles';
+import { setStatus } from './ui';
 
 let renderer: PreviewRenderer | null = null;
 let videoEl: HTMLVideoElement;
@@ -16,6 +17,9 @@ let canvasEl: HTMLCanvasElement;
 let rafRender = 0;
 let frameSeed = 0;
 let started = false;
+/** Браузер не смог загрузить кадр в текстуру (канвас не показываем, чтобы не закрыть видео чёрным). */
+let uploadBroken = false;
+let uploadReported = false;
 
 /**
  * Текущий план обработки: профиль камеры × условия × исходное устройство ×
@@ -44,7 +48,15 @@ function renderFrame(): void {
 
   const plan = currentPlan();
   if (!plan) return;
-  renderer.render(videoEl, packUniforms(plan), frameSeed);
+  if (!renderer.render(videoEl, packUniforms(plan), frameSeed)) {
+    // Кадр не попал в текстуру: прячем канвас (виден исходник) и честно сообщаем
+    uploadBroken = true;
+    canvasEl.hidden = true;
+    if (!uploadReported) {
+      uploadReported = true;
+      setStatus('Этот браузер не смог передать кадр видео в обработку — показан исходник без обработки', true);
+    }
+  }
 }
 
 /** Однократная перерисовка (после изменения настроек). */
@@ -54,7 +66,7 @@ function scheduleRender(): void {
 
 /** Вид: канвас поверх видео; в сравнении обрабатываемая часть — справа («После»), байпас — исходник. */
 function applyViewState(s: AppState): void {
-  const visible = Boolean(renderer?.ok) && s.videoLoaded && !s.bypass;
+  const visible = !uploadBroken && Boolean(renderer?.ok) && s.videoLoaded && !s.bypass;
   canvasEl.hidden = !visible;
   canvasEl.style.clipPath = s.compare ? `inset(0 0 0 ${(s.split * 100).toFixed(2)}%)` : '';
 }
@@ -98,7 +110,12 @@ export function initRenderer(): void {
   canvasEl = document.getElementById('previewCanvas') as HTMLCanvasElement;
   renderer = new PreviewRenderer(canvasEl);
 
-  videoEl.addEventListener('loadeddata', scheduleRender);
+  videoEl.addEventListener('loadeddata', () => {
+    // Новый кадр — даём обработке второй шанс (ошибка могла быть разовой)
+    uploadBroken = false;
+    uploadReported = false;
+    scheduleRender();
+  });
   videoEl.addEventListener('seeked', scheduleRender);
   subscribe((s) => {
     applyViewState(s);

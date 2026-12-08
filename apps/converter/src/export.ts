@@ -400,7 +400,9 @@ async function runWebCodecsExport(file: File, run: RunContext): Promise<void> {
       }
     }
     try {
-      renderer.renderSource(frame, frame.displayWidth, frame.displayHeight, uniforms, videoFramesEncoded);
+      if (!renderer.renderSource(frame, frame.displayWidth, frame.displayHeight, uniforms, videoFramesEncoded)) {
+        throw new ExportError('браузер не смог передать кадр в обработку');
+      }
       const outFrame = new VideoFrame(canvas, {
         timestamp: frame.timestamp,
         duration: frame.duration ?? pending?.durationUs ?? Math.round(1_000_000 / fps),
@@ -658,9 +660,18 @@ async function runRealtimeExport(file: File, run: RunContext): Promise<void> {
 
   let raf = 0;
   let seed = 0;
+  let failedFrames = 0;
+  let uploadFailed = false;
   const tick = (): void => {
-    if (run.cancelled || videoEl.paused) return;
-    renderer.renderSource(videoEl, w, h, uniforms, seed++);
+    if (run.cancelled || uploadFailed || videoEl.paused) return;
+    if (renderer.renderSource(videoEl, w, h, uniforms, seed++)) {
+      failedFrames = 0;
+    } else if (++failedFrames >= 30) {
+      // Секунда без единого кадра — запись была бы чёрной, честно останавливаемся
+      uploadFailed = true;
+      videoEl.pause();
+      return;
+    }
     if (duration > 0) {
       const frac = Math.min(0.99, videoEl.currentTime / duration);
       setExportProgress(frac, `Реальное время: ${Math.round(frac * 100)}%`);
@@ -669,8 +680,8 @@ async function runRealtimeExport(file: File, run: RunContext): Promise<void> {
   };
   raf = requestAnimationFrame(tick);
 
-  // Ждём конца воспроизведения или отмены
-  while (!run.cancelled && !videoEl.ended) await delay(100);
+  // Ждём конца воспроизведения, отмены или сбоя обработки кадров
+  while (!run.cancelled && !uploadFailed && !videoEl.ended) await delay(100);
 
   videoEl.pause();
   cancelAnimationFrame(raf);
@@ -683,6 +694,7 @@ async function runRealtimeExport(file: File, run: RunContext): Promise<void> {
   videoEl.currentTime = originTime;
 
   if (run.cancelled) return;
+  if (uploadFailed) throw new ExportError('Экспорт невозможен: браузер не смог передать кадр в обработку');
 
   const type = mime.split(';')[0]!;
   const ext = type === 'video/mp4' ? '.mp4' : '.webm';

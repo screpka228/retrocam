@@ -18,6 +18,8 @@ export class PreviewRenderer {
   private locations = new Map<string, WebGLUniformLocation | null>();
   private quad: WebGLBuffer | null = null;
   private lastCurve: Uint8Array | null = null;
+  private scratch: HTMLCanvasElement | null = null;
+  private scratchCtx: CanvasRenderingContext2D | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -26,7 +28,9 @@ export class PreviewRenderer {
       antialias: false,
       depth: false,
       stencil: false,
-      preserveDrawingBuffer: false,
+      // Safari не отдаёт содержимое WebGL-канваса после композитинга, если
+      // буфер не сохраняется — из-за этого падает VideoFrame(canvas) при экспорте
+      preserveDrawingBuffer: true,
     });
     if (!gl) {
       this.ok = false;
@@ -49,15 +53,16 @@ export class PreviewRenderer {
     }
   }
 
-  /** Рисует кадр <video> с заданными uniform'ами. */
-  render(video: HTMLVideoElement, u: PackedUniforms, seed: number): void {
-    if (video.readyState < 2 || !video.videoWidth) return;
-    this.renderSource(video, video.videoWidth, video.videoHeight, u, seed);
+  /** Рисует кадр <video> с заданными uniform'ами. false — кадр не попал в текстуру. */
+  render(video: HTMLVideoElement, u: PackedUniforms, seed: number): boolean {
+    if (video.readyState < 2 || !video.videoWidth) return false;
+    return this.renderSource(video, video.videoWidth, video.videoHeight, u, seed);
   }
 
   /**
    * Рисует произвольный источник (в т.ч. декодированный VideoFrame при экспорте)
-   * с заданными uniform'ами. Ничего не делает, если инициализация не удалась.
+   * с заданными uniform'ами. false — источник не удалось загрузить в текстуру
+   * (вызывающая сторона сообщает об этом честно, а не показывает чёрный кадр).
    */
   renderSource(
     source: TexImageSource & { readonly width?: number; readonly height?: number },
@@ -65,10 +70,10 @@ export class PreviewRenderer {
     height: number,
     u: PackedUniforms,
     seed: number,
-  ): void {
+  ): boolean {
     const gl = this.gl;
     const program = this.program;
-    if (!gl || !program || !width || !height) return;
+    if (!gl || !program || !width || !height) return false;
 
     const w = width;
     const h = height;
@@ -80,17 +85,11 @@ export class PreviewRenderer {
     gl.viewport(0, 0, w, h);
     gl.useProgram(program);
 
-    // Кадр источника → текстура
+    // Кадр источника → текстура (с запасными путями для Safari)
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.videoTexture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    try {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source as TexImageSource);
-    } catch (err) {
-      // Недоступный кадр (например, после потери буфера) — честно сообщаем и не рисуем
-      console.warn('texImage2D failed', err);
-      return;
-    }
+    if (!this.uploadFrame(gl, source, w, h)) return false;
 
     // LUT кривой (обновляем при изменении)
     if (this.lastCurve !== u.curve) {
@@ -152,6 +151,56 @@ export class PreviewRenderer {
     gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    return true;
+  }
+
+  /**
+   * Загрузка кадра в текстуру. Chrome принимает VideoFrame/video напрямую,
+   * Safari — нет: там напрямую отдаётся только часть источников, поэтому
+   * при отказе кадр рисуется во временный 2D-канвас и загружается уже из него.
+   */
+  private uploadFrame(
+    gl: WebGL2RenderingContext,
+    source: TexImageSource & { readonly width?: number; readonly height?: number },
+    w: number,
+    h: number,
+  ): boolean {
+    const tryUpload = (src: TexImageSource): boolean => {
+      // Сбрасываем накопленные ошибки, чтобы видеть только свои
+      while (gl.getError() !== gl.NO_ERROR) {
+        /* drain */
+      }
+      try {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      } catch (err) {
+        console.warn('texImage2D threw', err);
+        return false;
+      }
+      const err = gl.getError();
+      if (err !== gl.NO_ERROR) {
+        console.warn('texImage2D error', err);
+        return false;
+      }
+      return true;
+    };
+
+    if (tryUpload(source as TexImageSource)) return true;
+
+    // Запасной путь: копия через 2D-канвас
+    try {
+      if (!this.scratch) {
+        this.scratch = document.createElement('canvas');
+        this.scratchCtx = this.scratch.getContext('2d');
+      }
+      if (!this.scratchCtx) return false;
+      this.scratch.width = w;
+      this.scratch.height = h;
+      this.scratchCtx.drawImage(source as CanvasImageSource, 0, 0, w, h);
+      return tryUpload(this.scratch);
+    } catch (err) {
+      console.warn('scratch upload failed', err);
+      return false;
+    }
   }
 
   dispose(): void {
